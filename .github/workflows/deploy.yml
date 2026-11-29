@@ -1,0 +1,46 @@
+# 地方之間｜每天自動從活動正本產生網站並上架到 GitHub Pages
+# 時間：每天 04:30 與 16:30（台灣時間）；也可以在 GitHub 的 Actions 頁面按「Run workflow」立刻更新。
+name: 更新網站
+
+on:
+  schedule:
+    - cron: '30 20 * * *'   # 台灣 04:30（在 Apps Script 03:00 移「已過」之後）
+    - cron: '30 8 * * *'    # 台灣 16:30
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 讀正本、產生 HTML
+        env:
+          SHEET_CSV_URL: ${{ secrets.SHEET_CSV_URL }}
+        run: node site/build.mjs --out dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
